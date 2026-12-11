@@ -119,8 +119,8 @@ public class InGamePauseMenu : MonoBehaviour
 
     public void ReturnToMainMenu()
     {
-        Time.timeScale = 1f;
-        PlayerData.IsContinuingFromWin = false; // Thoát ngang giữa chừng tính như chưa thắng
+        EnergyManager.TryConsumeHeart();
+        PlayerData.IsReturningFromLose = true;
         SceneManager.LoadScene(mainMenuSceneName);
     }
 }

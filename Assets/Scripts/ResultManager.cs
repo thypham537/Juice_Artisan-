@@ -49,6 +49,7 @@ public class ResultManager : MonoBehaviour
         if (isWin)
         {
             PlayerData.IsContinuingFromWin = true;
+            PlayerData.IsReturningFromLose = false;
             AudioManager.Instance?.PlayWin();
             // Cộng dồn số sao đạt được (đã tính x2 nếu có Buff) vào kho sao vĩnh viễn
             PlayerData.TotalStars += totalEarnedStars;
@@ -66,6 +67,11 @@ public class ResultManager : MonoBehaviour
         {
             AudioManager.Instance?.PlayLose();
             PlayerData.IsContinuingFromWin = false;
+
+            // Thua mới trừ 1 Tim và bật cờ để MainMenu chạy hiệu ứng vỡ tim (-1)
+            EnergyManager.TryConsumeHeart();
+            PlayerData.IsReturningFromLose = true;
+
             if (titleText != null) titleText.text = $"THẤT BẠI Ở NGÀY {day}!";
             UpdateStars(0);
 

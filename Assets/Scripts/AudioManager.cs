@@ -21,6 +21,8 @@ public class AudioManager : MonoBehaviour
     public AudioClip loseDayClip;
     public AudioClip countdownTickClip; // Tiếng đồng hồ tích tắc 3s cuối
     public AudioClip wrongSliceClip;    // Tiếng báo hiệu chém sai nguyên liệu (SPOILED!)
+    public AudioClip heartLoseClip;
+    public AudioClip recipeUnlockClip;
 
     public AudioClip dayUpClip;//Thêm âm thanh vào chuyển day
     private void Awake()
@@ -50,14 +52,7 @@ public class AudioManager : MonoBehaviour
         if (sfxSource != null)
             sfxSource.volume = master;
     }
-    private void Update()
-    {
-        // Đồng bộ liên tục với thanh trượt SFX và công tắc Music trong Settings / PauseMenu
-        if (bgmSource != null) bgmSource.volume = PlayerData.MusicVolume;
-        if (sfxSource != null) sfxSource.volume = PlayerData.SfxVolume;
-    }
-
-    
+   
 
     public void PlayMenuMusic()
     {
@@ -110,4 +105,6 @@ public class AudioManager : MonoBehaviour
     public void PlayWrongSlice() => PlaySFX(wrongSliceClip);
 
     public void PlayDayUp() => PlaySFX(dayUpClip);
+    public void PlayHeartLose() => PlaySFX(heartLoseClip);
+    public void PlayRecipeUnlock() => PlaySFX(recipeUnlockClip);
 }

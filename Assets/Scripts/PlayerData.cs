@@ -3,6 +3,7 @@ using UnityEngine;
 
 public static class PlayerData
 {
+    public static bool IsReturningFromLose = false;
     // --- TIẾN ĐỘ NGÀY CHƠI ---
     public static int CurrentDay
     {
@@ -123,41 +124,77 @@ public class DrinkRecipe
     public int unlockStarCost;
     public bool isUnlockedByDefault;
     public bool requiresMultiHit; // True nếu có Đá lạnh / Dừa (loại khỏi đơn VIP)
+
+    // 0 = Món phải mua bằng Sao trong Sổ tay (Giá bán cao)
+    // > 0 (VD: 3, 6, 9) = Tự động mở khóa khi tới ngày đó (Giá bán thấp)
+    public int autoUnlockDay = 0;
 }
 
 public static class RecipeDatabase
 {
     public static List<DrinkRecipe> AllRecipes = new List<DrinkRecipe>()
     {
+        // --- MÓN MẶC ĐỊNH (DAY 1) ---
         new DrinkRecipe {
             id = "sunny_citrus", drinkName = "Sunny Citrus",
             ingredients = new List<string> { "Orange", "Lemon" },
-            sellPrice = 25, unlockMoneyCost = 0, unlockStarCost = 0,
-            isUnlockedByDefault = true, requiresMultiHit = false
+            sellPrice = 10, unlockMoneyCost = 0, unlockStarCost = 0,
+            isUnlockedByDefault = true, requiresMultiHit = false,
+            autoUnlockDay = 1
         },
         new DrinkRecipe {
             id = "sweet_duo", drinkName = "Sweet Duo",
             ingredients = new List<string> { "Apple", "Strawberry" },
-            sellPrice = 25, unlockMoneyCost = 0, unlockStarCost = 0,
-            isUnlockedByDefault = true, requiresMultiHit = false
+            sellPrice = 15, unlockMoneyCost = 0, unlockStarCost = 0,
+            isUnlockedByDefault = true, requiresMultiHit = false,
+            autoUnlockDay = 1
         },
+
+        // --- MÓN TỰ ĐỘNG MỞ KHÓA THEO NGÀY (GIÁ BÁN VỪA) ---
+        new DrinkRecipe {
+            id = "kiwi_splash", drinkName = "Kiwi Splash",
+            ingredients = new List<string> { "Kiwi", "Apple" },
+            sellPrice = 15 , unlockMoneyCost = 0, unlockStarCost = 0,
+            isUnlockedByDefault = false, requiresMultiHit = false,
+            autoUnlockDay = 3
+        },
+        new DrinkRecipe {
+            id = "melon_breeze", drinkName = "Melon Breeze",
+            ingredients = new List<string> { "Watermelon", "Lemon", "Kiwi" },
+            sellPrice = 20, unlockMoneyCost = 0, unlockStarCost = 0,
+            isUnlockedByDefault = false, requiresMultiHit = false,
+            autoUnlockDay = 6
+        },
+        new DrinkRecipe {
+            id = "berry_banana", drinkName = "Berry Banana",
+            ingredients = new List<string> { "Banana", "Strawberry", "Blueberry" },
+            sellPrice = 30, unlockMoneyCost = 0, unlockStarCost = 0,
+            isUnlockedByDefault = false, requiresMultiHit = false,
+            autoUnlockDay = 9
+        },
+
+        // --- MÓN CAO CẤP MUA BẰNG SAO TRONG SỔ TAY (GIÁ BÁN CAO) ---
         new DrinkRecipe {
             id = "tropical_mix", drinkName = "Tropical Mix",
             ingredients = new List<string> { "Banana", "Orange", "Watermelon" },
-            sellPrice = 40, unlockMoneyCost = 100, unlockStarCost = 2,
-            isUnlockedByDefault = false, requiresMultiHit = false
+            sellPrice = 45, unlockMoneyCost = 100, unlockStarCost = 15,
+            isUnlockedByDefault = false, requiresMultiHit = false,
+            autoUnlockDay = 0
         },
         new DrinkRecipe {
             id = "iced_berry", drinkName = "Iced Berry",
             ingredients = new List<string> { "Strawberry", "Blueberry", "Ice" },
-            sellPrice = 50, unlockMoneyCost = 180, unlockStarCost = 5,
-            isUnlockedByDefault = false, requiresMultiHit = true
+            sellPrice = 55, unlockMoneyCost = 180, unlockStarCost = 20,
+            isUnlockedByDefault = false, requiresMultiHit = true,
+            autoUnlockDay = 0
         },
     };
 
     public static bool IsUnlocked(DrinkRecipe recipe)
     {
+        if (recipe == null) return false;
         if (recipe.isUnlockedByDefault) return true;
+
         return PlayerPrefs.GetInt("Recipe_" + recipe.id, 0) == 1;
     }
 

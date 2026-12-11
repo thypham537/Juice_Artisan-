@@ -87,8 +87,11 @@ public class OrderManager : MonoBehaviour
 
         currentRecipe = pool[Random.Range(0, pool.Count)];
         remainingIngredients = new List<string>(currentRecipe.ingredients);
+        int day = PlayerData.CurrentDay;
+        // Mỗi ngày giảm 0.35s cho mỗi loại trái cây, thấp nhất là 3.5s/trái
+        float scaledTimePerFruit = Mathf.Max(3.5f, timePerFruit - (day - 1) * 0.35f);
 
-        maxOrderTimer = (currentRecipe.ingredients.Count * timePerFruit) + Random.Range(0f, randomTimeVariance);
+        maxOrderTimer = (currentRecipe.ingredients.Count * scaledTimePerFruit) + Random.Range(0f, randomTimeVariance);
         currentTimer = maxOrderTimer;
         lastTickSecond = -1; // Reset bộ đếm tích tắc cho đơn mới
         isOrderActive = true;
@@ -96,15 +99,30 @@ public class OrderManager : MonoBehaviour
         currentStrokeSliced.Clear();
 
         if (orderBillUI != null)
+        {
             orderBillUI.ShowSecretDrinkBill(currentRecipe, isVipOrder, maxOrderTimer);
+        }
+
+        DialogueTutorial.Instance?.TryTriggerVipTutorial(isVipOrder);
     }
 
-    // Gọi từ Fruit.cs khi quả hoàn tất bị chém (đã đủ số nhát nếu là Đá / Dừa)
+    private int FindIngredientIndex(List<string> list, string ingredientName)
+    {
+        if (list == null || string.IsNullOrWhiteSpace(ingredientName)) return -1;
+        string target = ingredientName.Trim();
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i] != null && list[i].Trim().Equals(target, System.StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
     public void OnIngredientCompleted(string ingredientName, Vector3 worldPos, int strokeId)
     {
         if (!isOrderActive || isProcessingFail) return;
 
-        // Xử lý riêng cho Đơn Khách VIP (One-Slice Combo: phải chém trọn bộ trong 1 đường kiếm)
+        // Xử lý riêng cho Đơn Khách VIP (One-Slice Combo)
         if (isVipOrder)
         {
             if (strokeId != lastSliceStrokeId)
@@ -114,9 +132,10 @@ public class OrderManager : MonoBehaviour
                 remainingIngredients = new List<string>(currentRecipe.ingredients);
             }
 
-            if (remainingIngredients.Contains(ingredientName))
+            int vipIdx = FindIngredientIndex(remainingIngredients, ingredientName);
+            if (vipIdx >= 0)
             {
-                remainingIngredients.Remove(ingredientName);
+                remainingIngredients.RemoveAt(vipIdx);
                 currentStrokeSliced.Add(ingredientName);
 
                 if (remainingIngredients.Count == 0)
@@ -129,10 +148,11 @@ public class OrderManager : MonoBehaviour
             return;
         }
 
-        // Xử lý Đơn Thường
-        if (remainingIngredients.Contains(ingredientName))
+        // Xử lý Đơn Thường (chém quả nào trước cũng được)
+        int idx = FindIngredientIndex(remainingIngredients, ingredientName);
+        if (idx >= 0)
         {
-            remainingIngredients.Remove(ingredientName);
+            remainingIngredients.RemoveAt(idx);
             int doneCount = currentRecipe.ingredients.Count - remainingIngredients.Count;
 
             if (orderBillUI != null)
@@ -146,7 +166,6 @@ public class OrderManager : MonoBehaviour
             FailCurrentOrder("SPOILED!");
         }
     }
-
     public void OnBombSliced()
     {
         if (!isOrderActive || isProcessingFail) return;

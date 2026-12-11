@@ -20,6 +20,19 @@ public class Fruit : MonoBehaviour
     private bool isSliced = false;
     private int lastHitStrokeId = -1; // Chống 1 đường kiếm tính thành 2 nhát
 
+    private Vector3 fallbackVelocity;
+    private bool useFallbackMotion = false;
+
+    private Transform[] sliceTransforms;
+    private Vector3[] sliceVelocities;
+    private Vector3[] sliceAngularVelocities;
+
+    public void Launch(Vector3 initialVelocity)
+    {
+        fallbackVelocity = initialVelocity;
+        useFallbackMotion = true;
+    }
+
     private void Awake()
     {
         fruitRigidbody = GetComponent<Rigidbody>();
@@ -32,21 +45,37 @@ public class Fruit : MonoBehaviour
 
     private void Update()
     {
-        if (!isSliced && transform.position.y < -14f)
+        if (!isSliced && useFallbackMotion && (fruitRigidbody == null || fruitRigidbody.linearVelocity.sqrMagnitude < 0.01f))
         {
-            isSliced = true;
+            fallbackVelocity += Vector3.down * 18f * Time.deltaTime;
+            transform.position += fallbackVelocity * Time.deltaTime;
+        }
+
+        if (isSliced && sliceTransforms != null)
+        {
+            for (int i = 0; i < sliceTransforms.Length; i++)
+            {
+                if (sliceTransforms[i] == null) continue;
+                sliceVelocities[i] += Vector3.down * 20f * Time.deltaTime;
+                sliceTransforms[i].position += sliceVelocities[i] * Time.deltaTime;
+                sliceTransforms[i].Rotate(sliceAngularVelocities[i] * Time.deltaTime, Space.Self);
+            }
+        }
+
+        if (transform.position.y < -38f)
+        {
             Destroy(gameObject);
         }
     }
 
-    private void Slice(Vector3 direction, Vector3 position, float force)
+    public void Slice(Vector3 direction, Vector3 position, float force)
     {
-        // Chống tính 2 nhát trong cùng 1 lần vuốt chuột/ngón tay
+        if (isSliced) return;
         if (lastHitStrokeId == Blade.CurrentStrokeId) return;
         lastHitStrokeId = Blade.CurrentStrokeId;
+        // Chống tính 2 nhát trong cùng 1 lần vuốt chuột/ngón tay
         AudioManager.Instance?.PlaySlice();
         hitsRequired--;
-        
 
         // NHÁT CHÉM 1 (Nếu là Đá lạnh hoặc Quả vỏ cứng cần 2 nhát)
         if (hitsRequired > 0)
@@ -57,6 +86,9 @@ public class Fruit : MonoBehaviour
             // Hất nhẹ quả lên một chút tạo cảm giác lực va đập nhát đầu
             if (fruitRigidbody != null)
                 fruitRigidbody.AddForce(Vector3.up * 4f, ForceMode.Impulse);
+
+            if (useFallbackMotion)
+                fallbackVelocity.y = Mathf.Max(fallbackVelocity.y + 4f, 6f);
 
             if (juiceParticleEffect != null)
                 juiceParticleEffect.Play();
@@ -70,29 +102,44 @@ public class Fruit : MonoBehaviour
         if (crackedModel != null) crackedModel.SetActive(false);
         if (sliced != null) sliced.SetActive(true);
 
-        fruitCollider.enabled = false;
+        if (fruitCollider != null)
+            fruitCollider.enabled = false;
 
         if (juiceParticleEffect != null)
         {
             juiceParticleEffect.Play();
         }
 
-        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-        sliced.transform.rotation = Quaternion.Euler(0f, 0f, angle);
-
-        Rigidbody[] slices = sliced.GetComponentsInChildren<Rigidbody>();
-
-        for (int i = 0; i < slices.Length; i++)
+        if (sliced != null)
         {
-            slices[i].isKinematic = false;
-            slices[i].linearVelocity = fruitRigidbody.linearVelocity * 0.7f;
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            sliced.transform.rotation = Quaternion.Euler(0f, 0f, angle);
 
-            Vector3 splitDirection = Vector3.Cross(direction.normalized, Vector3.forward);
-            if (i % 2 == 1) splitDirection = -splitDirection;
+            Rigidbody[] slices = sliced.GetComponentsInChildren<Rigidbody>();
+            int count = slices.Length > 0 ? slices.Length : sliced.transform.childCount;
 
-            Vector3 finalForce = (direction.normalized * 1.2f) + (splitDirection * 1.5f);
-            slices[i].AddForce(finalForce, ForceMode.Impulse);
-            slices[i].AddTorque(Random.insideUnitSphere * 1.5f, ForceMode.Impulse);
+            sliceTransforms = new Transform[count];
+            sliceVelocities = new Vector3[count];
+            sliceAngularVelocities = new Vector3[count];
+
+            Vector3 dirNorm = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector3.right;
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform part = slices.Length > 0 ? slices[i].transform : sliced.transform.GetChild(i);
+                sliceTransforms[i] = part;
+
+                if (slices.Length > 0)
+                {
+                    slices[i].isKinematic = true;
+                }
+
+                Vector3 splitDir = Vector3.Cross(dirNorm, Vector3.forward);
+                if (i % 2 == 1) splitDir = -splitDir;
+
+                sliceVelocities[i] = (fallbackVelocity * 0.4f) + (splitDir * 4.5f) + (Vector3.up * 2f);
+                sliceAngularVelocities[i] = new Vector3(0f, 0f, i % 2 == 0 ? 180f : -180f);
+            }
         }
 
         // Báo cho OrderManager biết nguyên liệu đã hoàn tất sơ chế + mã đường kiếm

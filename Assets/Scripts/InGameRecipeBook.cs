@@ -7,9 +7,14 @@ public class InGameRecipeBook : MonoBehaviour
 {
     [Header("UI Điều khiển chính")]
     public Button recipeBookButton;
+    public TextMeshProUGUI priceTagText; // Kéo Text nhỏ "-$100" gắn ở góc nút Sổ tay vào đây
     public GameObject recipeBookPopup;
+    public GameObject pausePopup; // Để tránh mở đè khi đang Pause
     public Button prevPageBtn;
     public Button nextPageBtn;
+
+    [Header("Cài đặt phí mở sổ")]
+    public int openCost = 100;
 
     [Header("Trang Trái (LeftPage)")]
     public Image leftIcon;
@@ -33,7 +38,6 @@ public class InGameRecipeBook : MonoBehaviour
 
         if (recipeBookButton != null)
         {
-            recipeBookButton.interactable = true;
             recipeBookButton.onClick.RemoveAllListeners();
             recipeBookButton.onClick.AddListener(OpenRecipeBookOnce);
         }
@@ -52,17 +56,58 @@ public class InGameRecipeBook : MonoBehaviour
 
         if (recipeBookPopup != null)
             recipeBookPopup.SetActive(false);
+
+        UpdateButtonState();
+    }
+
+    private void Update()
+    {
+        if (!hasOpenedThisDay)
+            UpdateButtonState();
+    }
+
+    private void UpdateButtonState()
+    {
+        bool canAfford = PlayerData.WalletMoney >= openCost;
+
+        if (recipeBookButton != null)
+            recipeBookButton.interactable = !hasOpenedThisDay && canAfford;
+
+        if (priceTagText != null)
+        {
+            if (hasOpenedThisDay)
+                priceTagText.text = "USED";
+            else
+            {
+                priceTagText.text = $"-${openCost}";
+                priceTagText.color = canAfford ? new Color(1f, 0.85f, 0.2f) : new Color(0.9f, 0.3f, 0.3f); // Vàng nếu đủ tiền, đỏ nếu thiếu
+            }
+        }
     }
 
     public void OpenRecipeBookOnce()
     {
+        if (pausePopup != null && pausePopup.activeSelf) return;
         if (hasOpenedThisDay) return;
+
+        if (PlayerData.WalletMoney < openCost)
+        {
+            AudioManager.Instance?.PlayWrongSlice();
+            return;
+        }
+
+        // Trừ $100 và khóa luôn nút cho cả màn (Cách 2)
+        PlayerData.WalletMoney -= openCost;
+        if (MoneyManager.Instance != null)
+        {
+            MoneyManager.Instance.walletMoney = PlayerData.WalletMoney;
+        }
+        DayManager.Instance?.UpdateGoalUI();
+
         hasOpenedThisDay = true;
+        UpdateButtonState();
+        AudioManager.Instance?.PlayButtonClick();
 
-        if (recipeBookButton != null)
-            recipeBookButton.interactable = false;
-
-        // Lấy danh sách các món đã mở khóa (hoặc toàn bộ công thức từ RecipeDatabase)
         recipesToShow = RecipeDatabase.GetUnlockedRecipes(false);
         currentPageIndex = 0;
         RefreshPages();
@@ -75,6 +120,7 @@ public class InGameRecipeBook : MonoBehaviour
 
     public void CloseRecipeBook()
     {
+        AudioManager.Instance?.PlayButtonClick();
         if (recipeBookPopup != null)
             recipeBookPopup.SetActive(false);
 
@@ -101,11 +147,9 @@ public class InGameRecipeBook : MonoBehaviour
 
     private void RefreshPages()
     {
-        // Ẩn 2 nút mua/mở khóa khi đang ở trong màn chơi
         if (leftActionBtn != null) leftActionBtn.SetActive(false);
         if (rightActionBtn != null) rightActionBtn.SetActive(false);
 
-        // Hiển thị Trang Trái
         if (currentPageIndex < recipesToShow.Count)
         {
             DrinkRecipe leftRecipe = recipesToShow[currentPageIndex];
@@ -119,7 +163,6 @@ public class InGameRecipeBook : MonoBehaviour
             if (leftIngredientsText != null) leftIngredientsText.text = string.Join("\n", leftRecipe.ingredients);
         }
 
-        // Hiển thị Trang Phải
         if (currentPageIndex + 1 < recipesToShow.Count)
         {
             DrinkRecipe rightRecipe = recipesToShow[currentPageIndex + 1];
@@ -139,7 +182,6 @@ public class InGameRecipeBook : MonoBehaviour
             if (rightIngredientsText != null) rightIngredientsText.text = "";
         }
 
-        // Bật/tắt nút lật trang ở đầu hoặc cuối sách
         if (prevPageBtn != null) prevPageBtn.interactable = (currentPageIndex > 0);
         if (nextPageBtn != null) nextPageBtn.interactable = (currentPageIndex + 2 < recipesToShow.Count);
     }

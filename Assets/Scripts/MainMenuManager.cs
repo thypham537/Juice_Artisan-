@@ -16,7 +16,9 @@ public class MainMenuManager : MonoBehaviour
     public TextMeshProUGUI heartTimerText;
     public TextMeshProUGUI walletMoneyText;
     public TextMeshProUGUI totalStarsText;
-
+    public RectTransform heartIconTransform;
+    public RectTransform brokenHeartTransform;
+    private bool isAnimatingHeart = false;
     [Header("Bottom Dock - Nút Menu Thu Gọn & Play")]
     public GameObject subButtonsContainer;
     public TextMeshProUGUI playDayBtnText;
@@ -130,6 +132,15 @@ public class MainMenuManager : MonoBehaviour
     private bool useBlenderThisRun = false;
     private bool useDoubleStarsThisRun = false;
 
+    [Header("Popup 6: Thông báo Công thức mới mở khóa")]
+    public GameObject newRecipeUnlockedPopup;       // Bảng thông báo "NEW RECIPE UNLOCKED!"
+    public Image newRecipeIcon;                     // Ảnh ly nước mới mở khóa
+    public TextMeshProUGUI newRecipeNameText;       // Tên món mới
+    public TextMeshProUGUI newRecipeIngredientsText;// Nguyên liệu món mới
+    public Button closeNewRecipePopupBtn;           // Nút OK / Đóng bảng này
+
+    private int newlyUnlockedRecipeIndex = -1;      // Lưu vị trí món mới để lật đúng trang Sổ tay
+
     // =========================================================
     // VÒNG ĐỜI & CẬP NHẬT UI CHUNG
     // =========================================================
@@ -140,17 +151,37 @@ public class MainMenuManager : MonoBehaviour
         CloseAllPopups();
         if (subButtonsContainer != null) subButtonsContainer.SetActive(false);
 
+        if (closeNewRecipePopupBtn != null)
+        {
+            closeNewRecipePopupBtn.onClick.RemoveAllListeners();
+            closeNewRecipePopupBtn.onClick.AddListener(OnCloseNewRecipeUnlockedPopup);
+        }
+
         InitSettingsControls();
         RefreshAllUI();
+
+        if (brokenHeartTransform != null) brokenHeartTransform.gameObject.SetActive(false);
 
         if (PlayerData.IsContinuingFromWin && PlayerData.CurrentDay > 1)
         {
             StartCoroutine(AnimateDayTransition(PlayerData.CurrentDay - 1, PlayerData.CurrentDay));
         }
+        else
+        {
+            // Nếu không qua hiệu ứng đổi ngày vẫn đảm bảo mở khóa các món đủ sao
+            CheckAndUnlockNewRecipes(showPopup: false);
+
+            if (PlayerData.IsReturningFromLose)
+            {
+                PlayerData.IsReturningFromLose = false;
+                StartCoroutine(AnimateHeartBreak());
+            }
+        }
     }
 
     private void Update()
     {
+        if (!isAnimatingHeart) UpdateHeartHUD();
         EnergyManager.UpdateEnergy();
         UpdateHeartHUD();
     }
@@ -211,6 +242,7 @@ public class MainMenuManager : MonoBehaviour
         if (trophyShelfPopup != null) trophyShelfPopup.SetActive(false);
         if (settingsPopup != null) settingsPopup.SetActive(false);
         if (preGamePopup != null) preGamePopup.SetActive(false);
+        if (newRecipeUnlockedPopup != null) newRecipeUnlockedPopup.SetActive(false);
     }
 
     private void OpenPopupWithEffect(GameObject popupOverlay)
@@ -223,51 +255,127 @@ public class MainMenuManager : MonoBehaviour
             StartCoroutine(PopInAnimation(popupOverlay.transform.GetChild(0)));
     }
 
+    private IEnumerator AnimateHeartBreak()
+    {
+        if (heartIconTransform == null || brokenHeartTransform == null) yield break;
+
+        isAnimatingHeart = true;
+
+        // 1. Hiện tạm số tim cũ trong 0.7s để người chơi kịp nhìn thấy
+        int newHearts = EnergyManager.CurrentHearts;
+        if (heartCountText != null) heartCountText.text = (newHearts + 1).ToString();
+
+        yield return new WaitForSeconds(0.7f);
+
+        // 2. Phát âm thanh vỡ tim & đổi số tim sang số mới
+        AudioManager.Instance?.PlayHeartLose();
+        if (heartCountText != null) heartCountText.text = newHearts.ToString();
+
+        // Đặt hình trái tim vỡ trùng khít vị trí trái tim chính
+        Vector2 startPos = heartIconTransform.anchoredPosition;
+        brokenHeartTransform.anchoredPosition = startPos;
+        brokenHeartTransform.localRotation = Quaternion.identity;
+        brokenHeartTransform.localScale = heartIconTransform.localScale * 1.15f; // Phóng nhẹ lúc mới vỡ
+        brokenHeartTransform.gameObject.SetActive(true);
+
+        Image brokenImg = brokenHeartTransform.GetComponent<Image>();
+        if (brokenImg != null)
+        {
+            Color c = brokenImg.color;
+            c.a = 1f;
+            brokenImg.color = c;
+        }
+
+        // 3. Rung nứt trong 0.45s đầu, sau đó xoay nghiêng và rơi rụng xuống trong 1.6s
+        float crackDuration = 0.45f;
+        float elapsed = 0f;
+        while (elapsed < crackDuration)
+        {
+            elapsed += Time.deltaTime;
+            float shake = Random.Range(-6f, 6f);
+            brokenHeartTransform.anchoredPosition = startPos + new Vector2(shake, 0f);
+            yield return null;
+        }
+
+        float fallDuration = 1.6f;
+        elapsed = 0f;
+        while (elapsed < fallDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / fallDuration;
+
+            // Rơi nhanh dần theo gia tốc trọng trường (t * t) xuống 140px
+            float dropY = -140f * (t * t);
+            float driftX = 18f * t; // Hơi lệch nhẹ sang phải khi rơi
+            brokenHeartTransform.anchoredPosition = startPos + new Vector2(driftX, dropY);
+            brokenHeartTransform.localRotation = Quaternion.Euler(0f, 0f, -35f * t); // Nghiêng dần 35 độ
+
+            if (brokenImg != null)
+            {
+                Color c = brokenImg.color;
+                c.a = t < 0.4f ? 1f : Mathf.Lerp(1f, 0f, (t - 0.4f) / 0.6f);
+                brokenImg.color = c;
+            }
+
+            yield return null;
+        }
+
+        // 4. Dọn dẹp trả về trạng thái ban đầu
+        brokenHeartTransform.anchoredPosition = startPos;
+        brokenHeartTransform.localRotation = Quaternion.identity;
+        brokenHeartTransform.gameObject.SetActive(false);
+        isAnimatingHeart = false;
+    }
     private IEnumerator AnimateDayTransition(int oldDay, int newDay)
     {
-        if (dayBadgeText == null || dayBannerTransform == null) yield break;
-
-        // 1. Hiện lại ngày cũ trước để người chơi kịp nhìn thấy
-        dayBadgeText.text = $"DAY {oldDay}";
-        Color originalColor = dayBadgeText.color;
-        Vector3 originalScale = dayBannerTransform.localScale;
-
-        yield return new WaitForSeconds(0.6f);
-
-        // 2. Rung lắc & thu nhỏ lấy đà
-        float shakeDuration = 0.35f;
-        float elapsed = 0f;
-        Vector3 originalPos = dayBannerTransform.anchoredPosition;
-
-        while (elapsed < shakeDuration)
+        if (dayBadgeText != null && dayBannerTransform != null)
         {
-            elapsed += Time.deltaTime;
-            float offsetX = Random.Range(-6f, 6f);
-            dayBannerTransform.anchoredPosition = originalPos + new Vector3(offsetX, 0f, 0f);
-            dayBannerTransform.localScale = Vector3.Lerp(originalScale, originalScale * 0.85f, elapsed / shakeDuration);
-            yield return null;
+            dayBadgeText.text = $"DAY {oldDay}";
+            Color originalColor = dayBadgeText.color;
+            Vector3 originalScale = dayBannerTransform.localScale;
+
+            yield return new WaitForSeconds(0.6f);
+
+            float shakeDuration = 0.35f;
+            float elapsed = 0f;
+            Vector3 originalPos = dayBannerTransform.anchoredPosition;
+
+            while (elapsed < shakeDuration)
+            {
+                elapsed += Time.deltaTime;
+                float offsetX = Random.Range(-6f, 6f);
+                dayBannerTransform.anchoredPosition = originalPos + new Vector3(offsetX, 0f, 0f);
+                dayBannerTransform.localScale = Vector3.Lerp(originalScale, originalScale * 0.85f, elapsed / shakeDuration);
+                yield return null;
+            }
+            dayBannerTransform.anchoredPosition = originalPos;
+
+            dayBadgeText.text = $"DAY {newDay}";
+            dayBadgeText.color = new Color(1f, 0.9f, 0.2f);
+            AudioManager.Instance?.PlayDayUp();
+
+            float popDuration = 0.45f;
+            elapsed = 0f;
+            while (elapsed < popDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = elapsed / popDuration;
+                float scaleMultiplier = 1f + Mathf.Sin(t * Mathf.PI) * 0.35f;
+                dayBannerTransform.localScale = originalScale * scaleMultiplier;
+                dayBadgeText.color = Color.Lerp(new Color(1f, 0.9f, 0.2f), originalColor, t);
+                yield return null;
+            }
+
+            dayBannerTransform.localScale = originalScale;
+            dayBadgeText.color = originalColor;
         }
-        dayBannerTransform.anchoredPosition = originalPos;
-
-        // 3. Đổi sang ngày mới + Phát nhạc ngắn + Phóng to & Lóe sáng vàng
-        dayBadgeText.text = $"DAY {newDay}";
-        dayBadgeText.color = new Color(1f, 0.9f, 0.2f);
-        AudioManager.Instance?.PlayDayUp();
-
-        float popDuration = 0.45f;
-        elapsed = 0f;
-        while (elapsed < popDuration)
+        else if (dayBadgeText != null)
         {
-            elapsed += Time.deltaTime;
-            float t = elapsed / popDuration;
-            float scaleMultiplier = 1f + Mathf.Sin(t * Mathf.PI) * 0.35f;
-            dayBannerTransform.localScale = originalScale * scaleMultiplier;
-            dayBadgeText.color = Color.Lerp(new Color(1f, 0.9f, 0.2f), originalColor, t);
-            yield return null;
+            dayBadgeText.text = $"DAY {newDay}";
         }
 
-        dayBannerTransform.localScale = originalScale;
-        dayBadgeText.color = originalColor;
+        yield return new WaitForSeconds(0.3f);
+        CheckAndUnlockNewRecipes(showPopup: true);
     }
     private IEnumerator PopInAnimation(Transform target)
     {
@@ -368,35 +476,40 @@ public class MainMenuManager : MonoBehaviour
         if (page.actionBtn != null && page.actionBtnText != null)
         {
             page.actionBtn.onClick.RemoveAllListeners();
-            if (page.actionBtn != null && page.actionBtnText != null)
-            {
-                page.actionBtn.onClick.RemoveAllListeners();
-                // Ẩn luôn nút nếu đã mở khóa, chỉ hiện nút khi chưa mở khóa
-                page.actionBtn.gameObject.SetActive(!unlocked);
-                if (unlocked)
-                {
-                    page.actionBtnText.text = "UNLOCKED";
-                    if (page.actionStarIcon != null) page.actionStarIcon.SetActive(false); // Ẩn sao khi đã mở
-                    page.actionBtn.interactable = false;
-                }
-                else
-                {
-                    page.actionBtnText.text = $"UNLOCK {recipe.unlockStarCost}"; // Bỏ ký tự ★ gây ô vuông
-                    if (page.actionStarIcon != null) page.actionStarIcon.SetActive(true);  // Hiện hình sao vàng
-                    page.actionBtn.interactable = PlayerData.TotalStars >= recipe.unlockStarCost;
+            page.actionBtn.gameObject.SetActive(!unlocked);
 
-                    DrinkRecipe captured = recipe;
-                    page.actionBtn.onClick.AddListener(() =>
+            if (unlocked)
+            {
+                page.actionBtnText.text = "UNLOCKED";
+                if (page.actionStarIcon != null) page.actionStarIcon.SetActive(false);
+                page.actionBtn.interactable = false;
+            }
+            else if (recipe.autoUnlockDay > 0)
+            {
+                // Món mở khóa tự động theo mốc ngày -> Chỉ hiện thông báo ngày mở
+                page.actionBtnText.text = $"DAY {recipe.autoUnlockDay}";
+                if (page.actionStarIcon != null) page.actionStarIcon.SetActive(false);
+                page.actionBtn.interactable = false;
+            }
+            else
+            {
+                // Món cao cấp bán giá cao -> Cho phép dùng Sao để mua trong Sổ tay
+                page.actionBtnText.text = $"UNLOCK {recipe.unlockStarCost}";
+                if (page.actionStarIcon != null) page.actionStarIcon.SetActive(true);
+                page.actionBtn.interactable = PlayerData.TotalStars >= recipe.unlockStarCost;
+
+                DrinkRecipe captured = recipe;
+                page.actionBtn.onClick.AddListener(() =>
+                {
+                    if (PlayerData.TotalStars >= captured.unlockStarCost)
                     {
-                        if (PlayerData.TotalStars >= captured.unlockStarCost)
-                        {
-                            PlayerData.TotalStars -= captured.unlockStarCost;
-                            PlayerData.UnlockRecipe(captured.id);
-                            RefreshAllUI();
-                            PopulateRecipeBook();
-                        }
-                    });
-                }
+                        AudioManager.Instance?.PlayRecipeUnlock();
+                        PlayerData.TotalStars -= captured.unlockStarCost;
+                        PlayerData.UnlockRecipe(captured.id);
+                        RefreshAllUI();
+                        PopulateRecipeBook();
+                    }
+                });
             }
         }
     }
@@ -605,18 +718,14 @@ public class MainMenuManager : MonoBehaviour
     // Khi bấm nút START mới trừ 1 tim và trừ 1 lượt vật phẩm đang được tích chọn
     public void OnClickConfirmStartDay()
     {
-        // Chỉ trừ tim nếu KHÔNG phải đi tiếp từ một ván thắng
-        if (!PlayerData.IsContinuingFromWin)
+        if (EnergyManager.CurrentHearts <= 0)
         {
-            if (!EnergyManager.TryConsumeHeart())
-            {
-                OpenSupplyShop();
-                return;
-            }
+            OpenSupplyShop();
+            return;
         }
 
-        // Reset lại cờ sau khi đã vào màn chơi mới
         PlayerData.IsContinuingFromWin = false;
+        PlayerData.IsReturningFromLose = false;
 
         if (useBlenderThisRun && PlayerData.BetterBlenderCount > 0)
             PlayerData.BetterBlenderCount -= 1;
@@ -631,4 +740,108 @@ public class MainMenuManager : MonoBehaviour
         SceneManager.LoadScene(gameplaySceneName);
     }
 
+    //Mở món khi đúng day chia hết cho 3
+    private void CheckAndUnlockNewRecipes(bool showPopup)
+    {
+        if (RecipeDatabase.AllRecipes == null) return;
+
+        newlyUnlockedRecipeIndex = -1;
+        DrinkRecipe firstNewRecipe = null;
+
+        for (int i = 0; i < RecipeDatabase.AllRecipes.Count; i++)
+        {
+            DrinkRecipe recipe = RecipeDatabase.AllRecipes[i];
+            if (recipe == null) continue;
+
+            // Chỉ tự động mở khóa các món được gán mốc ngày (Day 3, Day 6...)
+            if (recipe.autoUnlockDay > 0
+                && !RecipeDatabase.IsUnlocked(recipe)
+                && PlayerData.CurrentDay >= recipe.autoUnlockDay)
+            {
+                PlayerData.UnlockRecipe(recipe.id);
+                if (firstNewRecipe == null)
+                {
+                    firstNewRecipe = recipe;
+                    newlyUnlockedRecipeIndex = i;
+                }
+            }
+        }
+
+        // Nếu có công thức mới mở khóa theo ngày -> Bật bảng bung nảy & phát nhạc
+        if (showPopup && firstNewRecipe != null && newRecipeUnlockedPopup != null)
+        {
+            AudioManager.Instance?.PlayRecipeUnlock();
+
+            if (newRecipeIcon != null && newlyUnlockedRecipeIndex < recipeSprites.Count && recipeSprites[newlyUnlockedRecipeIndex] != null)
+            {
+                newRecipeIcon.sprite = recipeSprites[newlyUnlockedRecipeIndex];
+                newRecipeIcon.preserveAspect = true;
+            }
+
+            if (newRecipeNameText != null)
+                newRecipeNameText.text = firstNewRecipe.drinkName;
+
+            if (newRecipeIngredientsText != null)
+                newRecipeIngredientsText.text = string.Join(" + ", firstNewRecipe.ingredients);
+
+            newRecipeUnlockedPopup.SetActive(true);
+
+            Transform panelCard = newRecipeUnlockedPopup.transform.childCount > 0
+                ? newRecipeUnlockedPopup.transform.GetChild(0)
+                : newRecipeUnlockedPopup.transform;
+
+            StartCoroutine(PopBurstAnimation(panelCard));
+        }
+    }
+
+    //tạo cảm giác bảng bung nở bật ra dứt khoát từ tâm với độ nảy đàn hồi
+    private IEnumerator PopBurstAnimation(Transform target)
+    {
+        if (target == null) yield break;
+
+        // Nhịp 1: Bung vọt từ rất nhỏ (0.2) lên quá cỡ (1.14) trong 0.22s
+        float expandDuration = 0.22f;
+        float elapsed = 0f;
+        Vector3 startScale = Vector3.one * 0.2f;
+        Vector3 peakScale = Vector3.one * 1.14f;
+        target.localScale = startScale;
+
+        while (elapsed < expandDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = elapsed / expandDuration;
+            // EaseOutQuad giúp tốc độ bung nhanh lúc đầu và hãm êm ở đỉnh
+            float eased = 1f - (1f - t) * (1f - t);
+            target.localScale = Vector3.LerpUnclamped(startScale, peakScale, eased);
+            yield return null;
+        }
+
+        // Nhịp 2: Thu hồi nảy nhẹ về kích thước chuẩn (1.0) trong 0.14s
+        float settleDuration = 0.14f;
+        elapsed = 0f;
+        while (elapsed < settleDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = elapsed / settleDuration;
+            target.localScale = Vector3.Lerp(peakScale, Vector3.one, t);
+            yield return null;
+        }
+        
+        target.localScale = Vector3.one;
+    }
+
+    // Gắn vào nút Đóng / OK của bảng công thức mới -> Tự động mở Sổ tay đúng trang món đó
+    public void OnCloseNewRecipeUnlockedPopup()
+    {
+        AudioManager.Instance?.PlayButtonClick();
+        if (newRecipeUnlockedPopup != null) newRecipeUnlockedPopup.SetActive(false);
+
+        if (newlyUnlockedRecipeIndex >= 0)
+        {
+            // Tính số trang đôi (mỗi trang đôi chứa 2 món: index 0-1 là spread 0, 2-3 là spread 1...)
+            currentSpreadIndex = newlyUnlockedRecipeIndex / 2;
+        }
+
+        OpenRecipeBook();
+    }
 }
