@@ -288,10 +288,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8974403847845600187, guid: 56feaad5a45fb2e44a74bfe831433e74, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 379413914247502711, guid: 56feaad5a45fb2e44a74bfe831433e74, type: 3}
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 285235034507791137, guid: 56feaad5a45fb2e44a74bfe831433e74, type: 3}
       insertIndex: -1
@@ -1723,7 +1724,7 @@ MonoBehaviour:
   musicKnobImage: {fileID: 63852163}
   resumeBtn: {fileID: 1947467791}
   mainMenuBtn: {fileID: 63852160}
-  closeBtn: {fileID: 1817314829}
+  closeBtn: {fileID: 0}
   mainMenuSceneName: MainMenu
 --- !u!114 &613029389 stripped
 MonoBehaviour:
@@ -4819,14 +4820,15 @@ MonoBehaviour:
   - {fileID: 2217870026480138925, guid: 8ccfa361936396b43875bd54661087a9, type: 3}
   - {fileID: 2217870026480138925, guid: 05f784a14bd9d2447b24b7a1f6841d29, type: 3}
   - {fileID: 2217870026480138925, guid: 971832240c26d2443af44c138206045b, type: 3}
+  - {fileID: 8730286629259131781, guid: a03b4321a5f914045809d9778c61df6d, type: 3}
   bombPrefabs: {fileID: 8481610141817728779, guid: b18167a75c4c04c43b121fedbd3ae6ee, type: 3}
   bombChance: 0.05
   minSpawnDelay: 0.55
   maxSpawnDelay: 1.35
   minAngle: -15
   maxAngle: 15
-  minForce: 20
-  maxForce: 26
+  minForce: 23
+  maxForce: 27
   maxLifetime: 5
   minHorizontalGap: 4
   orderFruitChance: 0.65
@@ -5179,17 +5181,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c94ced82b0a911d419f22cc73fc644b3, type: 3}
---- !u!114 &1817314829 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3469911758734261139, guid: 56feaad5a45fb2e44a74bfe831433e74, type: 3}
-  m_PrefabInstance: {fileID: 63852159}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &1838051996
 GameObject:
   m_ObjectHideFlags: 0

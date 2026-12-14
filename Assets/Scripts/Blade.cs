@@ -1,3 +1,4 @@
+using Unity.AppUI.UI;
 using UnityEngine;
 
 public class Blade : MonoBehaviour
@@ -125,6 +126,7 @@ public class Blade : MonoBehaviour
                 bomb.Explode();
             }
         }
+        
     }
 
     private float DistancePointToSegment(Vector2 p, Vector2 a, Vector2 b)

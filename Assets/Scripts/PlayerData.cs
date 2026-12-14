@@ -138,14 +138,14 @@ public static class RecipeDatabase
         new DrinkRecipe {
             id = "sunny_citrus", drinkName = "Sunny Citrus",
             ingredients = new List<string> { "Orange", "Lemon" },
-            sellPrice = 10, unlockMoneyCost = 0, unlockStarCost = 0,
+            sellPrice = 5, unlockMoneyCost = 0, unlockStarCost = 0,
             isUnlockedByDefault = true, requiresMultiHit = false,
             autoUnlockDay = 1
         },
         new DrinkRecipe {
             id = "sweet_duo", drinkName = "Sweet Duo",
             ingredients = new List<string> { "Apple", "Strawberry" },
-            sellPrice = 15, unlockMoneyCost = 0, unlockStarCost = 0,
+            sellPrice = 10, unlockMoneyCost = 0, unlockStarCost = 0,
             isUnlockedByDefault = true, requiresMultiHit = false,
             autoUnlockDay = 1
         },
@@ -153,22 +153,22 @@ public static class RecipeDatabase
         // --- MÓN TỰ ĐỘNG MỞ KHÓA THEO NGÀY (GIÁ BÁN VỪA) ---
         new DrinkRecipe {
             id = "kiwi_splash", drinkName = "Kiwi Splash",
-            ingredients = new List<string> { "Kiwi", "Apple" },
-            sellPrice = 15 , unlockMoneyCost = 0, unlockStarCost = 0,
+            ingredients = new List<string> { "Kiwi", "Apple","Ice"},
+            sellPrice = 12 , unlockMoneyCost = 0, unlockStarCost = 0,
             isUnlockedByDefault = false, requiresMultiHit = false,
             autoUnlockDay = 3
         },
         new DrinkRecipe {
             id = "melon_breeze", drinkName = "Melon Breeze",
             ingredients = new List<string> { "Watermelon", "Lemon", "Kiwi" },
-            sellPrice = 20, unlockMoneyCost = 0, unlockStarCost = 0,
+            sellPrice = 15, unlockMoneyCost = 0, unlockStarCost = 0,
             isUnlockedByDefault = false, requiresMultiHit = false,
             autoUnlockDay = 6
         },
         new DrinkRecipe {
             id = "berry_banana", drinkName = "Berry Banana",
-            ingredients = new List<string> { "Banana", "Strawberry", "Blueberry" },
-            sellPrice = 30, unlockMoneyCost = 0, unlockStarCost = 0,
+            ingredients = new List<string> { "Banana", "Strawberry", "Blueberry" ,"Apple"},
+            sellPrice = 20, unlockMoneyCost = 0, unlockStarCost = 0,
             isUnlockedByDefault = false, requiresMultiHit = false,
             autoUnlockDay = 9
         },

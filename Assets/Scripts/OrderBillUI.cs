@@ -112,7 +112,7 @@ public class OrderBillUI : MonoBehaviour
 
         int displayPrice = isVip ? Mathf.RoundToInt(recipe.sellPrice * 1.5f) : recipe.sellPrice;
         if (priceText != null)
-            priceText.text = isVip ? $"<color=#FFB300>${displayPrice} ★</color>" : $"${displayPrice}";
+            priceText.text = isVip ? $"<color=#FFB300>${displayPrice} <sprite=0> </color>" : $"${displayPrice}";
 
         if (timerFillBar != null)
         {

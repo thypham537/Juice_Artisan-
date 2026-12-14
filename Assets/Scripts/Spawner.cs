@@ -187,6 +187,7 @@ public class Spawner : MonoBehaviour
             {
                 bombComp.Launch(launchVel);
             }
+       
             yield return new WaitForSeconds(Random.Range(activeMinDelay, activeMaxDelay));
         }
     }

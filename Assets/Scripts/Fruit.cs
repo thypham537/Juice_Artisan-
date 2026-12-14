@@ -9,6 +9,8 @@ public class Fruit : MonoBehaviour
     [Header("Multi-Hit (1 = Quả thường, 2 = Đá / Dừa)")]
     public int hitsRequired = 1;
     public GameObject crackedModel; // Model vỏ nứt cho nhát chém 1
+    public AudioClip customHitClip;   // Tiếng gõ riêng cho nhát 1 (ví dụ: tiếng va đá)
+    public AudioClip customBreakClip; // Tiếng vỡ riêng cho nhát cuối (ví dụ: tiếng vỡ đá)
     public GameObject whole;
     public GameObject sliced;
 
@@ -67,23 +69,36 @@ public class Fruit : MonoBehaviour
             Destroy(gameObject);
         }
     }
+    private float lastHitTime = -1f;
 
     public void Slice(Vector3 direction, Vector3 position, float force)
     {
         if (isSliced) return;
-        if (lastHitStrokeId == Blade.CurrentStrokeId) return;
+        // Phải là đường kiếm mới VÀ cách nhát trước ít nhất 0.25 giây
+        if (lastHitStrokeId == Blade.CurrentStrokeId || Time.time - lastHitTime < 0.25f) return;
+
         lastHitStrokeId = Blade.CurrentStrokeId;
-        // Chống tính 2 nhát trong cùng 1 lần vuốt chuột/ngón tay
-        AudioManager.Instance?.PlaySlice();
+        lastHitTime = Time.time;
         hitsRequired--;
 
         // NHÁT CHÉM 1 (Nếu là Đá lạnh hoặc Quả vỏ cứng cần 2 nhát)
         if (hitsRequired > 0)
         {
-            if (whole != null) whole.SetActive(false);
-            if (crackedModel != null) crackedModel.SetActive(true);
+            if (customHitClip != null)
+                AudioSource.PlayClipAtPoint(customHitClip, transform.position);
+            else
+                AudioManager.Instance?.PlaySlice();
 
-            // Hất nhẹ quả lên một chút tạo cảm giác lực va đập nhát đầu
+            if (crackedModel != null)
+            {
+                if (whole != null) whole.SetActive(false);
+                crackedModel.SetActive(true);
+            }
+            else
+            {
+                transform.localScale *= 0.85f;
+            }
+
             if (fruitRigidbody != null)
                 fruitRigidbody.AddForce(Vector3.up * 4f, ForceMode.Impulse);
 
@@ -93,22 +108,23 @@ public class Fruit : MonoBehaviour
             if (juiceParticleEffect != null)
                 juiceParticleEffect.Play();
 
-            return; // Dừng lại, chờ nhát chém thứ 2 mới tách đôi và báo OrderManager
+            return; // Dừng lại, chờ nhát chém thứ 2
         }
 
-        // NHÁT CHÉM CUỐI (Tách đôi hoàn toàn)
+        // NHÁT CHÉM CUỐI (Vỡ hoàn toàn)
+        if (customBreakClip != null)
+            AudioSource.PlayClipAtPoint(customBreakClip, transform.position);
+        else
+            AudioManager.Instance?.PlaySlice();
+
         isSliced = true;
+
+        // BỔ SUNG LẠI 4 DÒNG NÀY ĐỂ ẨN KHỐI NGUYÊN VÀ TẮT COLLIDER:
         if (whole != null) whole.SetActive(false);
         if (crackedModel != null) crackedModel.SetActive(false);
         if (sliced != null) sliced.SetActive(true);
-
-        if (fruitCollider != null)
-            fruitCollider.enabled = false;
-
-        if (juiceParticleEffect != null)
-        {
-            juiceParticleEffect.Play();
-        }
+        if (fruitCollider != null) fruitCollider.enabled = false;
+        if (juiceParticleEffect != null) juiceParticleEffect.Play();
 
         if (sliced != null)
         {
